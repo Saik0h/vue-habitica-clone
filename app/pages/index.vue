@@ -1,30 +1,28 @@
 <script setup lang="ts">
-import { Button } from "@/components/ui/button";
+import StartScreen from "@/components/start/StartScreen.vue";
 
 definePageMeta({
   layout: "default",
 });
+
+const { hasPersistedGame, startNewGame } = useGameState();
+
+async function handleStart(payload: { name: string; avatarType: "male" | "female" }) {
+  startNewGame(payload);
+  await navigateTo("/game");
+}
+
+async function handleContinue() {
+  await navigateTo("/game");
+}
 </script>
 
 <template>
-  <div class="flex flex-col items-center justify-center gap-6 py-32 text-center">
-    <p class="text-accent text-xs tracking-widest uppercase">// NETCAT CORP TERMINAL v2.077</p>
-
-    <h1 class="neon-glow-yellow text-primary text-6xl font-bold tracking-widest uppercase">
-      WAKE UP,<br />SAMURAI.
-    </h1>
-
-    <p class="text-muted-foreground max-w-md text-sm tracking-wide">
-      We have cats to browse. Night City's finest feline specimens are waiting for your neural link.
-    </p>
-
-    <div class="flex gap-4">
-      <Button as-child class="tracking-widest uppercase">
-        <NuxtLink to="/cats">[ ACCESS FEED ]</NuxtLink>
-      </Button>
-      <Button as-child variant="outline" class="tracking-widest uppercase">
-        <NuxtLink to="/adopt">ADOPT.EXE</NuxtLink>
-      </Button>
-    </div>
+  <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <StartScreen
+      :has-saved-game="hasPersistedGame"
+      @start="handleStart"
+      @continue="handleContinue"
+    />
   </div>
 </template>

@@ -11,6 +11,21 @@ export function useGameState() {
     gameStore.resetState();
   }
 
+  function startNewGame(profile: { name: string; avatarType: "male" | "female" }) {
+    const timestamp = new Date().toISOString();
+
+    gameStore.resetState();
+    gameStore.setPlayer({
+      ...gameStore.player,
+      id: crypto.randomUUID(),
+      name: profile.name.trim(),
+      avatarType: profile.avatarType,
+      lastDailyResetAt: timestamp,
+    });
+
+    hasPersistedGame.value = true;
+  }
+
   const hasActiveGame = computed(
     () => gameStore.player.name.trim().length > 0 && gameStore.player.avatarType !== null,
   );
@@ -27,5 +42,6 @@ export function useGameState() {
     hasActiveGame,
     hydrateLocalState,
     resetGameState,
+    startNewGame,
   };
 }
