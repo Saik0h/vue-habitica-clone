@@ -1,104 +1,349 @@
 # Arquitetura
 
+## Objetivo do projeto
+
+Este projeto implementa um clone simplificado do Habitica com foco em:
+
+- arquitetura
+- lógica de negócio
+- clareza
+- baixo acoplamento
+
+Prioridade atual:
+
+1. arquitetura
+2. lógica de negócio
+3. clareza
+4. interface
+
+O MVP é `local-first` e hoje não depende de backend para o fluxo principal.
+
+---
+
 ## Stack
 
-| Camada                    | Tecnologia                                      |
-| ------------------------- | ----------------------------------------------- |
-| Framework                 | Nuxt 4                                          |
-| UI                        | Vue 3 + shadcn-nuxt (reka-ui) + Tailwind CSS v4 |
-| Estado / Busca de dados   | TanStack Vue Query + Axios                      |
-| Formulários               | vee-validate + Zod                              |
-| Estado global             | Pinia                                           |
-| Utilitários de estilo     | clsx + tailwind-merge (`cn()`)                  |
-| Ícones                    | @nuxt/icon (Lucide)                             |
-| Fontes                    | @nuxt/fonts                                     |
-| Máscara de input          | Maska                                           |
-| Utilitários de data       | date-fns                                        |
-| Utilitários de composable | VueUse                                          |
+| Camada           | Tecnologia                                      |
+| ---------------- | ----------------------------------------------- |
+| Framework        | Nuxt 4                                          |
+| UI               | Vue 3 + Tailwind CSS v4 + shadcn-nuxt / reka-ui |
+| Estado global    | Pinia                                           |
+| Validação        | Zod                                             |
+| Testes unitários | Vitest                                          |
+| Infra preparada  | TanStack Vue Query + Axios                      |
 
-## Estrutura do Projeto
+Observação:
+Vue Query e Axios permanecem no projeto como infraestrutura preparada para evolução futura, mas o estado atual do jogo é local.
 
-```
+---
+
+## Estrutura atual
+
+```txt
 app/
-├── api/                  # Hooks TanStack Query (leitura: queries.ts, escrita: mutations.ts)
-│   └── <recurso>/
-│       ├── queries.ts
-│       └── mutations.ts
+├── app.vue
 ├── assets/
 │   └── css/
-│       └── main.css      # Entrada do Tailwind + variáveis CSS do tema
+│       └── main.css
 ├── components/
-│   ├── form/             # Primitivos de formulário integrados ao vee-validate
-│   │   ├── FormInput.vue
-│   │   ├── FormSelect.vue
-│   │   ├── FormTextarea.vue
-│   │   └── FormCheckbox.vue
-│   └── ui/               # Primitivos shadcn — gerenciados pelo CLI, não manualmente
-│       └── button/
-├── composables/          # Lógica reutilizável com estado (useX.ts)
-├── constants/            # Constantes globais da aplicação
-├── layouts/              # Layouts (default.vue, etc.)
-├── lib/                  # Integrações com terceiros e helpers de baixo nível
-├── middleware/           # Guards de rota
-├── pages/                # Apenas rotas — orquestração, sem lógica de negócio
-├── plugins/              # Plugins da aplicação (axios.ts, vue-query.ts)
-├── schemas/              # Schemas Zod + toTypedSchema (um arquivo por recurso)
-├── types/                # Tipos TypeScript
-│   └── entities.ts       # Entidades (qualquer coisa com uuid vinda da API)
+│   ├── history/
+│   ├── player/
+│   ├── start/
+│   ├── task/
+│   └── ui/
+├── composables/
+│   ├── useDailyReset.ts
+│   ├── useGameState.ts
+│   ├── useHistory.ts
+│   └── useTaskActions.ts
+├── constants/
+│   └── game.ts
+├── layouts/
+│   └── default.vue
+├── lib/
+│   ├── history.ts
+│   ├── player.ts
+│   └── task.ts
+├── pages/
+│   ├── index.vue
+│   ├── game.vue
+│   └── history.vue
+├── plugins/
+│   ├── axios.ts
+│   ├── game-persistence.client.ts
+│   └── vue-query.ts
+├── schemas/
+│   ├── todo.ts
+│   ├── daily.ts
+│   └── habit.ts
+├── stores/
+│   └── game.ts
+├── types/
+│   └── entities.ts
 └── utils/
-    └── css.ts            # Helper cn() (clsx + tailwind-merge)
+    └── css.ts
 ```
 
-## Convenções
+---
 
-### Busca de Dados
+## Separação de responsabilidades
 
-- Todos os hooks de query ficam em `app/api/<recurso>/queries.ts`
-- Todos os hooks de mutation ficam em `app/api/<recurso>/mutations.ts`
-- Chamadas HTTP passam pelo `$api` (instância axios fornecida por `app/plugins/axios.ts`)
-- A URL base é configurada via `NUXT_PUBLIC_API_BASE_URL` no `.env`
+- `app/pages/` → composição de tela, navegação e guards mínimos de rota
+- `app/components/` → interface, formulários e interação visual
+- `app/stores/` → estado global e fonte de verdade da UI
+- `app/composables/` → orquestração entre UI, store, regras e persistência
+- `app/lib/` → regras puras de negócio
+- `app/schemas/` → validação de entrada com Zod
+- `app/plugins/` → infraestrutura transversal
+- `app/types/` → entidades centrais
 
-### Tipos
+Regras centrais:
 
-- **Entidades** — objetos com `uuid` vindos da API → `app/types/entities.ts`
-- **DTOs** — payloads de requisição para mutations → mesmo arquivo da mutation
-- **Tipos de resposta complexos** — respostas de listagem ou compostas → mesmo arquivo da query
+- páginas não definem regra de negócio
+- componentes não definem regra de negócio
+- store não concentra toda a lógica do sistema
+- composables coordenam fluxos
+- `lib/` concentra regras puras e testáveis
 
-### Formulários
+---
 
-- Schema definido em `app/schemas/<recurso>.ts` com Zod + `toTypedSchema`
-- Componentes de formulário em `app/components/form/` conectados diretamente ao vee-validate via `useField`
-- Sem wrapper `FormField` — cada componente é responsável pelo próprio label e mensagem de erro
+## Rotas atuais
 
-### Componentes
+- `/` → tela inicial
+- `/game` → dashboard principal
+- `/history` → histórico do jogo
 
-- `app/components/ui/` — primitivos shadcn, gerenciados pelo CLI do shadcn
-- `app/components/<feature>/` — componentes de produto, nomeados conforme a pasta (ex: `FormInput`)
-- Nomes de pastas sempre em kebab-case e lowercase
+Guardas de rota:
 
-### Estilo
+- `/game` exige jogo ativo
+- `/history` exige jogo ativo
+- páginas protegidas só renderizam conteúdo real quando:
+  - `isHydrating === false`
+  - `hasActiveGame === true`
 
-- O tema é definido inteiramente via variáveis CSS em `app/assets/css/main.css`
-- Primitivos shadcn podem ser tematizados diretamente — preferível a sobrescritas locais
-- `cn()` de `app/utils/css.ts` é usado para mesclagem condicional de classes
+Isso evita flash visual antes do redirecionamento e antes da reidratação do estado persistido.
 
-## Arquivos de Configuração
+---
 
-| Arquivo                  | Propósito                                                     |
-| ------------------------ | ------------------------------------------------------------- |
-| `nuxt.config.ts`         | Módulos Nuxt, runtime config, plugins Vite                    |
-| `prettier.config.mjs`    | Regras do Prettier + plugin tailwindcss                       |
-| `eslint.config.mjs`      | ESLint flat config (Nuxt + compatibilidade com prettier)      |
-| `lint-staged.config.mjs` | Regras do lint-staged (eslint + prettier nos arquivos staged) |
-| `commitlint.config.mjs`  | Validação de commits convencionais                            |
-| `vitest.config.ts`       | Projetos de teste unitário e Nuxt                             |
-| `components.json`        | Configuração do CLI shadcn-nuxt                               |
-| `.env` / `.env.example`  | Variáveis de ambiente                                         |
+## Modelo do sistema
 
-## Git Hooks (Husky)
+### Tasks
 
-| Hook         | O que executa                                         |
-| ------------ | ----------------------------------------------------- |
-| `pre-commit` | `lint-staged` (eslint + prettier nos arquivos staged) |
-| `commit-msg` | `commitlint` (commits convencionais)                  |
-| `pre-push`   | `nuxt typecheck`                                      |
+O sistema usa uma única entidade `Task` com discriminador `type`.
+
+Tipos suportados:
+
+- `todo`
+- `daily`
+- `habit`
+
+Regras resumidas:
+
+- `todo` pode ser concluída uma vez
+- `daily` pode ser concluída por ciclo e é resetada automaticamente
+- `habit` aceita ações positivas e negativas múltiplas vezes
+
+### Player
+
+O jogador mantém:
+
+- `name`
+- `avatarType` (`male` ou `female`)
+- `xp`
+- `hp`
+- `level`
+- `lastDailyResetAt`
+
+Regras atuais:
+
+- ganho de XP acontece nas ações de jogo
+- perda de HP acontece em ação negativa de `habit`
+- subir de nível recupera HP
+
+### History
+
+O histórico registra eventos de jogo, incluindo:
+
+- ação
+- `taskId`, quando aplicável
+- `deltaXp`
+- `deltaHp`
+- `createdAt`
+
+---
+
+## Camadas principais
+
+### Store
+
+Arquivo principal:
+
+- `app/stores/game.ts`
+
+Responsabilidades:
+
+- manter `player`, `tasks`, `history`
+- manter `isHydrating`
+- expor getters derivados por tipo de task
+- aplicar updates pequenas e explícitas no estado
+
+Não deve:
+
+- concentrar regra complexa de domínio
+- duplicar regra que já existe em `app/lib/`
+
+### Composables
+
+Arquivos principais:
+
+- `app/composables/useGameState.ts`
+- `app/composables/useTaskActions.ts`
+- `app/composables/useDailyReset.ts`
+- `app/composables/useHistory.ts`
+
+Responsabilidades:
+
+- expor estado consolidado para a UI
+- iniciar novo jogo
+- aplicar ações de task
+- executar reset diário
+- registrar histórico
+- coordenar store e regras puras
+
+### Lib
+
+Arquivos principais:
+
+- `app/lib/task.ts`
+- `app/lib/player.ts`
+- `app/lib/history.ts`
+
+Responsabilidades:
+
+- CRUD puro de `todo`, `daily` e `habit`
+- conclusão de tasks e aplicação de ações de habit
+- reset de dailies
+- cálculo de XP, HP e level
+- criação de histórico
+
+Funções em `lib/` devem ser:
+
+- pequenas
+- previsíveis
+- sem dependência de Vue
+- fáceis de testar
+
+### Schemas
+
+Arquivos:
+
+- `app/schemas/todo.ts`
+- `app/schemas/daily.ts`
+- `app/schemas/habit.ts`
+
+Responsabilidades:
+
+- validar entradas de create/edit
+- manter shape coerente entre formulário e dados
+
+### Plugins
+
+Arquivos:
+
+- `app/plugins/game-persistence.client.ts`
+- `app/plugins/vue-query.ts`
+- `app/plugins/axios.ts`
+
+Responsabilidades atuais:
+
+- persistir e reidratar estado local
+- marcar boot de hidratação para evitar flash
+- manter infraestrutura preparada para integração remota futura
+
+---
+
+## Fluxo principal do jogo
+
+### Entrada
+
+Na rota `/`:
+
+- se houver save válido, o usuário pode continuar ou iniciar novo jogo
+- se não houver save válido, o usuário deve informar nome e avatar
+
+### Novo jogo
+
+Ao iniciar:
+
+- o estado é reiniciado
+- o perfil do jogador é criado
+- o app navega para `/game`
+
+### Dashboard
+
+Em `/game`:
+
+- o jogador vê seu resumo (`xp`, `hp`, `level`, avatar)
+- `todo`, `daily` e `habit` aparecem em listas separadas
+- create/edit acontecem por modal
+- ações de gameplay atualizam store e histórico
+
+### Histórico
+
+Em `/history`:
+
+- a UI só apresenta os eventos já registrados
+- não recalcula nem corrige estado
+
+---
+
+## Persistência local
+
+A persistência atual é feita em `localStorage` via plugin client-only.
+
+Comportamento:
+
+- reidrata `player`, `tasks` e `history`
+- salva automaticamente após mudanças relevantes
+- usa `version` no payload
+- ignora saves inválidos
+- não considera save sem perfil ativo como jogo válido
+
+Para evitar flash visual:
+
+- a store inicia com `isHydrating = true`
+- o plugin encerra a hidratação explicitamente
+- `app/app.vue` mostra uma tela neutra até o boot terminar
+
+---
+
+## Testes
+
+Os testes atuais cobrem apenas regras puras:
+
+- `app/lib/task.ts`
+- `app/lib/player.ts`
+- `app/lib/history.ts`
+
+Arquivos:
+
+- `test/unit/task.test.ts`
+- `test/unit/player.test.ts`
+- `test/unit/history.test.ts`
+
+Não há, neste momento:
+
+- testes de componentes
+- testes de páginas
+- testes de store
+- testes de composables
+
+---
+
+## Decisões importantes
+
+- uma única entidade `Task` com discriminador `type`
+- formulários separados por tipo, sem formulário universal
+- regras puras em `lib/`, não em componentes
+- persistência local isolada em plugin
+- guards mínimos nas rotas protegidas
+- solução de hidratação explícita para evitar render prematuro
