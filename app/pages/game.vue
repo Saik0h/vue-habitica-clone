@@ -2,6 +2,7 @@
 import DailyForm from "@/components/task/DailyForm.vue";
 import HabitForm from "@/components/task/HabitForm.vue";
 import PlayerSummary from "@/components/player/PlayerSummary.vue";
+import TaskModal from "@/components/task/TaskModal.vue";
 import TaskList from "@/components/task/TaskList.vue";
 import TodoForm from "@/components/task/TodoForm.vue";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,9 @@ const editingHabitId = ref<string | null>(null);
 const editingHabit = computed(
   () => habits.value.find((task) => task.id === editingHabitId.value) ?? null,
 );
+const isCreateTodoOpen = ref(false);
+const isCreateDailyOpen = ref(false);
+const isCreateHabitOpen = ref(false);
 watchEffect(async () => {
   if (!import.meta.client || hasActiveGame.value) {
     return;
@@ -58,14 +62,17 @@ function handleTodoComplete(taskId: string) {
 
 function handleCreateTodo(payload: { title: string; notes?: string }) {
   createTodoTask(payload);
+  isCreateTodoOpen.value = false;
 }
 
 function handleCreateDaily(payload: { title: string; notes?: string }) {
   createDailyTask(payload);
+  isCreateDailyOpen.value = false;
 }
 
 function handleCreateHabit(payload: { title: string; notes?: string }) {
   createHabitTask(payload);
+  isCreateHabitOpen.value = false;
 }
 
 function handleEditTodo(taskId: string) {
@@ -85,6 +92,10 @@ function handleCancelTodoEdit() {
   editingTodoId.value = null;
 }
 
+function handleCloseTodoCreate() {
+  isCreateTodoOpen.value = false;
+}
+
 function handleEditDaily(taskId: string) {
   editingDailyId.value = taskId;
 }
@@ -102,6 +113,10 @@ function handleCancelDailyEdit() {
   editingDailyId.value = null;
 }
 
+function handleCloseDailyCreate() {
+  isCreateDailyOpen.value = false;
+}
+
 function handleEditHabit(taskId: string) {
   editingHabitId.value = taskId;
 }
@@ -117,6 +132,10 @@ function handleSubmitHabitEdit(payload: { title: string; notes?: string }) {
 
 function handleCancelHabitEdit() {
   editingHabitId.value = null;
+}
+
+function handleCloseHabitCreate() {
+  isCreateHabitOpen.value = false;
 }
 
 function handleDeleteTodo(taskId: string) {
@@ -194,70 +213,23 @@ async function handleResetState() {
 
     <PlayerSummary :player="player" />
 
-    <div class="grid gap-6 xl:grid-cols-3">
-      <div class="space-y-6">
-        <TodoForm
-          title="Nova todo"
-          description="Crie uma tarefa simples do tipo todo para acompanhar no dashboard."
-          submit-label="Criar todo"
-          @submit="handleCreateTodo"
-        />
+    <section class="border-border bg-card rounded-md border p-4">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="space-y-2">
+          <p class="text-muted-foreground text-xs tracking-[0.3em] uppercase">Criacao de Tasks</p>
+          <h2 class="text-lg tracking-[0.18em] uppercase">Adicionar novas tarefas</h2>
+          <p class="text-muted-foreground text-sm">
+            Abra um modal para criar uma todo, daily ou habit sem sair do dashboard.
+          </p>
+        </div>
 
-        <TodoForm
-          v-if="editingTodo"
-          :initial-title="editingTodo.title"
-          :initial-notes="editingTodo.notes ?? ''"
-          title="Editar todo"
-          description="Atualize apenas titulo e notas da todo selecionada."
-          submit-label="Salvar alteracoes"
-          show-cancel
-          @submit="handleSubmitTodoEdit"
-          @cancel="handleCancelTodoEdit"
-        />
+        <div class="flex flex-wrap gap-2">
+          <Button variant="outline" @click="isCreateTodoOpen = true">Nova todo</Button>
+          <Button variant="outline" @click="isCreateDailyOpen = true">Nova daily</Button>
+          <Button variant="outline" @click="isCreateHabitOpen = true">Novo habit</Button>
+        </div>
       </div>
-
-      <div class="space-y-6">
-        <DailyForm
-          title="Nova daily"
-          description="Crie uma tarefa recorrente simples para acompanhar no ciclo atual."
-          submit-label="Criar daily"
-          @submit="handleCreateDaily"
-        />
-
-        <DailyForm
-          v-if="editingDaily"
-          :initial-title="editingDaily.title"
-          :initial-notes="editingDaily.notes ?? ''"
-          title="Editar daily"
-          description="Atualize apenas titulo e notas da daily selecionada."
-          submit-label="Salvar alteracoes"
-          show-cancel
-          @submit="handleSubmitDailyEdit"
-          @cancel="handleCancelDailyEdit"
-        />
-      </div>
-
-      <div class="space-y-6">
-        <HabitForm
-          title="Novo habit"
-          description="Crie um habito simples para registrar acoes positivas e negativas."
-          submit-label="Criar habit"
-          @submit="handleCreateHabit"
-        />
-
-        <HabitForm
-          v-if="editingHabit"
-          :initial-title="editingHabit.title"
-          :initial-notes="editingHabit.notes ?? ''"
-          title="Editar habit"
-          description="Atualize apenas titulo e notas do habit selecionado."
-          submit-label="Salvar alteracoes"
-          show-cancel
-          @submit="handleSubmitHabitEdit"
-          @cancel="handleCancelHabitEdit"
-        />
-      </div>
-    </div>
+    </section>
 
     <div class="grid gap-6 xl:grid-cols-3">
       <TaskList
@@ -285,5 +257,110 @@ async function handleResetState() {
         @delete-habit="handleDeleteHabit"
       />
     </div>
+
+    <TaskModal
+      :open="isCreateTodoOpen"
+      title="Nova todo"
+      description="Crie uma tarefa simples do tipo todo para acompanhar no dashboard."
+      @close="handleCloseTodoCreate"
+    >
+      <TodoForm
+        title="Nova todo"
+        description="Preencha os dados da todo."
+        submit-label="Criar todo"
+        show-cancel
+        @submit="handleCreateTodo"
+        @cancel="handleCloseTodoCreate"
+      />
+    </TaskModal>
+
+    <TaskModal
+      :open="Boolean(editingTodo)"
+      title="Editar todo"
+      description="Atualize apenas titulo e notas da todo selecionada."
+      @close="handleCancelTodoEdit"
+    >
+      <TodoForm
+        v-if="editingTodo"
+        :initial-title="editingTodo.title"
+        :initial-notes="editingTodo.notes ?? ''"
+        title="Editar todo"
+        description="Revise os dados antes de salvar."
+        submit-label="Salvar alteracoes"
+        show-cancel
+        @submit="handleSubmitTodoEdit"
+        @cancel="handleCancelTodoEdit"
+      />
+    </TaskModal>
+
+    <TaskModal
+      :open="isCreateDailyOpen"
+      title="Nova daily"
+      description="Crie uma tarefa recorrente simples para acompanhar no ciclo atual."
+      @close="handleCloseDailyCreate"
+    >
+      <DailyForm
+        title="Nova daily"
+        description="Preencha os dados da daily."
+        submit-label="Criar daily"
+        show-cancel
+        @submit="handleCreateDaily"
+        @cancel="handleCloseDailyCreate"
+      />
+    </TaskModal>
+
+    <TaskModal
+      :open="Boolean(editingDaily)"
+      title="Editar daily"
+      description="Atualize apenas titulo e notas da daily selecionada."
+      @close="handleCancelDailyEdit"
+    >
+      <DailyForm
+        v-if="editingDaily"
+        :initial-title="editingDaily.title"
+        :initial-notes="editingDaily.notes ?? ''"
+        title="Editar daily"
+        description="Revise os dados antes de salvar."
+        submit-label="Salvar alteracoes"
+        show-cancel
+        @submit="handleSubmitDailyEdit"
+        @cancel="handleCancelDailyEdit"
+      />
+    </TaskModal>
+
+    <TaskModal
+      :open="isCreateHabitOpen"
+      title="Novo habit"
+      description="Crie um habito simples para registrar acoes positivas e negativas."
+      @close="handleCloseHabitCreate"
+    >
+      <HabitForm
+        title="Novo habit"
+        description="Preencha os dados do habit."
+        submit-label="Criar habit"
+        show-cancel
+        @submit="handleCreateHabit"
+        @cancel="handleCloseHabitCreate"
+      />
+    </TaskModal>
+
+    <TaskModal
+      :open="Boolean(editingHabit)"
+      title="Editar habit"
+      description="Atualize apenas titulo e notas do habit selecionado."
+      @close="handleCancelHabitEdit"
+    >
+      <HabitForm
+        v-if="editingHabit"
+        :initial-title="editingHabit.title"
+        :initial-notes="editingHabit.notes ?? ''"
+        title="Editar habit"
+        description="Revise os dados antes de salvar."
+        submit-label="Salvar alteracoes"
+        show-cancel
+        @submit="handleSubmitHabitEdit"
+        @cancel="handleCancelHabitEdit"
+      />
+    </TaskModal>
   </div>
 </template>
