@@ -63,7 +63,10 @@ function createInitialState(): GameState {
 }
 
 export const useGameStore = defineStore("game", {
-  state: (): GameState => createInitialState(),
+  state: (): GameState & { isHydrating: boolean } => ({
+    ...createInitialState(),
+    isHydrating: true,
+  }),
 
   getters: {
     todos: (state) => state.tasks.filter((task) => task.type === "todo"),
@@ -73,6 +76,10 @@ export const useGameStore = defineStore("game", {
   },
 
   actions: {
+    setHydrating(isHydrating: boolean) {
+      this.isHydrating = isHydrating;
+    },
+
     setPlayer(player: Player) {
       this.player = player;
     },
