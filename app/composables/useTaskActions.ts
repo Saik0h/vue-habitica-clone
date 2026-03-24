@@ -1,6 +1,23 @@
 import { TASK_REWARDS } from "@/constants/game";
 import { gainXp, loseHp, recalculateLevel } from "@/lib/player";
-import { applyHabitDown, applyHabitUp, completeDaily, completeTodo } from "@/lib/task";
+import {
+  applyHabitDown,
+  applyHabitUp,
+  completeDaily,
+  completeTodo,
+  createDaily,
+  createHabit,
+  createTodo,
+  editDaily,
+  editHabit,
+  editTodo,
+  removeDaily,
+  removeHabit,
+  removeTodo,
+} from "@/lib/task";
+import { dailySchema } from "@/schemas/daily";
+import { habitSchema } from "@/schemas/habit";
+import { todoSchema } from "@/schemas/todo";
 import type { HistoryAction, Task } from "@/types/entities";
 
 interface TaskActionResult {
@@ -53,6 +70,177 @@ export function useTaskActions() {
 
   function findTask(taskId: string) {
     return gameStore.tasks.find((task) => task.id === taskId) ?? null;
+  }
+
+  function createTodoTask(
+    input: { title: string; notes?: string },
+    now = new Date().toISOString(),
+  ) {
+    const parsedInput = todoSchema.safeParse(input);
+
+    if (!parsedInput.success) {
+      return null;
+    }
+
+    const nextTask = createTodo(parsedInput.data, now);
+    gameStore.setTasks([nextTask, ...gameStore.tasks]);
+
+    return nextTask;
+  }
+
+  function editTodoTask(
+    taskId: string,
+    input: { title: string; notes?: string },
+    now = new Date().toISOString(),
+  ) {
+    const task = findTask(taskId);
+
+    if (!task) {
+      return null;
+    }
+
+    const parsedInput = todoSchema.safeParse(input);
+
+    if (!parsedInput.success) {
+      return null;
+    }
+
+    const nextTask = editTodo(task, parsedInput.data, now);
+
+    if (nextTask === task) {
+      return task;
+    }
+
+    replaceTask(nextTask);
+
+    return nextTask;
+  }
+
+  function deleteTodoTask(taskId: string) {
+    const task = findTask(taskId);
+
+    if (!task || task.type !== "todo") {
+      return null;
+    }
+
+    const nextTasks = removeTodo(gameStore.tasks, taskId);
+    gameStore.setTasks(nextTasks);
+
+    return task;
+  }
+
+  function createDailyTask(
+    input: { title: string; notes?: string },
+    now = new Date().toISOString(),
+  ) {
+    const parsedInput = dailySchema.safeParse(input);
+
+    if (!parsedInput.success) {
+      return null;
+    }
+
+    const nextTask = createDaily(parsedInput.data, now);
+    gameStore.setTasks([nextTask, ...gameStore.tasks]);
+
+    return nextTask;
+  }
+
+  function editDailyTask(
+    taskId: string,
+    input: { title: string; notes?: string },
+    now = new Date().toISOString(),
+  ) {
+    const task = findTask(taskId);
+
+    if (!task) {
+      return null;
+    }
+
+    const parsedInput = dailySchema.safeParse(input);
+
+    if (!parsedInput.success) {
+      return null;
+    }
+
+    const nextTask = editDaily(task, parsedInput.data, now);
+
+    if (nextTask === task) {
+      return task;
+    }
+
+    replaceTask(nextTask);
+
+    return nextTask;
+  }
+
+  function deleteDailyTask(taskId: string) {
+    const task = findTask(taskId);
+
+    if (!task || task.type !== "daily") {
+      return null;
+    }
+
+    const nextTasks = removeDaily(gameStore.tasks, taskId);
+    gameStore.setTasks(nextTasks);
+
+    return task;
+  }
+
+  function createHabitTask(
+    input: { title: string; notes?: string },
+    now = new Date().toISOString(),
+  ) {
+    const parsedInput = habitSchema.safeParse(input);
+
+    if (!parsedInput.success) {
+      return null;
+    }
+
+    const nextTask = createHabit(parsedInput.data, now);
+    gameStore.setTasks([nextTask, ...gameStore.tasks]);
+
+    return nextTask;
+  }
+
+  function editHabitTask(
+    taskId: string,
+    input: { title: string; notes?: string },
+    now = new Date().toISOString(),
+  ) {
+    const task = findTask(taskId);
+
+    if (!task) {
+      return null;
+    }
+
+    const parsedInput = habitSchema.safeParse(input);
+
+    if (!parsedInput.success) {
+      return null;
+    }
+
+    const nextTask = editHabit(task, parsedInput.data, now);
+
+    if (nextTask === task) {
+      return task;
+    }
+
+    replaceTask(nextTask);
+
+    return nextTask;
+  }
+
+  function deleteHabitTask(taskId: string) {
+    const task = findTask(taskId);
+
+    if (!task || task.type !== "habit") {
+      return null;
+    }
+
+    const nextTasks = removeHabit(gameStore.tasks, taskId);
+    gameStore.setTasks(nextTasks);
+
+    return task;
   }
 
   function completeTodoTask(taskId: string, now = new Date().toISOString()) {
@@ -154,6 +342,15 @@ export function useTaskActions() {
   }
 
   return {
+    createTodoTask,
+    editTodoTask,
+    deleteTodoTask,
+    createDailyTask,
+    editDailyTask,
+    deleteDailyTask,
+    createHabitTask,
+    editHabitTask,
+    deleteHabitTask,
     completeTodoTask,
     completeDailyTask,
     applyHabitUpAction,
