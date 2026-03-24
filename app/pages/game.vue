@@ -11,8 +11,16 @@ definePageMeta({
   layout: "default",
 });
 
-const { player, todos, dailies, habits, hasActiveGame, hydrateLocalState, resetGameState } =
-  useGameState();
+const {
+  player,
+  todos,
+  dailies,
+  habits,
+  hasActiveGame,
+  isHydrating,
+  hydrateLocalState,
+  resetGameState,
+} = useGameState();
 const {
   createDailyTask,
   createHabitTask,
@@ -44,8 +52,10 @@ const editingHabit = computed(
 const isCreateTodoOpen = ref(false);
 const isCreateDailyOpen = ref(false);
 const isCreateHabitOpen = ref(false);
+const canRenderProtectedPage = computed(() => !isHydrating.value && hasActiveGame.value);
+
 watchEffect(async () => {
-  if (!import.meta.client || hasActiveGame.value) {
+  if (!import.meta.client || isHydrating.value || hasActiveGame.value) {
     return;
   }
 
@@ -193,7 +203,10 @@ async function handleResetState() {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+  <div
+    v-if="canRenderProtectedPage"
+    class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8"
+  >
     <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div class="space-y-3">
         <p class="text-accent text-xs tracking-[0.35em] uppercase">Habitica Local MVP</p>
